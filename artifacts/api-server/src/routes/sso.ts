@@ -35,6 +35,18 @@ const ADMIN_USER_IDS = (process.env.ADMIN_USER_IDS || "").split(",").filter(Bool
 //   • Spring Boot backend  (AwaHub mobile app)
 //   • Awajimaa Schools     (SCH_<b64payload>.<hmac-sig> — verified locally)
 // Creates/finds a Clerk user and returns a magic-link sign-in token.
+// jti -> expiry (unix seconds) of SSO codes already exchanged. Codes live 90s, so this stays small.
+// Per instance only: with several autoscaled instances a code could still be used once on each.
+const usedSsoCodes = new Map<string, number>();
+
+function claimSsoCode(jti: string, exp: number): boolean {
+  const now = Math.floor(Date.now() / 1000);
+  for (const [k, e] of usedSsoCodes) if (e < now) usedSsoCodes.delete(k);
+  if (usedSsoCodes.has(jti)) return false;
+  usedSsoCodes.set(jti, exp);
+  return true;
+}
+
 router.post("/exchange", async (req: Request, res: Response) => {
   const { code } = req.body as { code?: string };
   if (!code || typeof code !== "string" || code.length < 10) {
@@ -59,9 +71,10 @@ router.post("/exchange", async (req: Request, res: Response) => {
     const payload = inner.slice(0, dotIdx);
     const sig     = inner.slice(dotIdx + 1);
 
-    const { createHmac } = await import("crypto");
-    const expected = createHmac("sha256", SSO_VERIFY_API_KEY).update(payload).digest("hex");
-    if (expected !== sig) {
+    const { createHmac, timingSafeEqual } = await import("crypto");
+    const expected = Buffer.from(createHmac("sha256", SSO_VERIFY_API_KEY).update(payload).digest("hex"));
+    const given = Buffer.from(sig);
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
       res.status(400).json({ error: "SSO code signature invalid" });
       return;
     }
@@ -80,6 +93,17 @@ router.post("/exchange", async (req: Request, res: Response) => {
     }
     if (!data.email) {
       res.status(400).json({ error: "SSO code missing user email" });
+      return;
+    }
+    // The code signs its holder into whichever account owns this email, so Schools must have
+    // verified the address (it issues login tokens before verification) ...
+    if (data.email_verified !== true) {
+      res.status(403).json({ error: "Verify your email in Awajimaa Schools before opening Biz Suite." });
+      return;
+    }
+    // ... and each code works once: without a jti a leaked code could be replayed for 90 seconds.
+    if (!data.jti || !claimSsoCode(String(data.jti), data.exp)) {
+      res.status(400).json({ error: "This SSO link was already used — please click Biz Suite AI again." });
       return;
     }
 

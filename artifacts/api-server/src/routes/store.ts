@@ -1206,7 +1206,14 @@ router.post("/developers/register", requireAuth(), async (req, res) => {
       dedicatedNgnAccount = await requestPaystackDedicatedAccount(customerCode);
     }
 
-    const isFeeExempt = SUPER_ADMIN_EMAILS.includes(email.toLowerCase().trim());
+    // Fee exemption and the auto-created vendor use the account's Clerk-verified email, not the
+    // form field: typing an admin's address used to skip the registration fee.
+    let accountEmail = "";
+    try {
+      const clerkUser = await clerkClient.users.getUser(userId!);
+      accountEmail = (clerkUser.primaryEmailAddress?.emailAddress ?? "").toLowerCase().trim();
+    } catch {}
+    const isFeeExempt = accountEmail !== "" && SUPER_ADMIN_EMAILS.includes(accountEmail);
     const [dev] = await db.insert(storeDeveloperAccountsTable).values({
       clerkUserId: userId!,
       displayName,
@@ -1231,7 +1238,7 @@ router.post("/developers/register", requireAuth(), async (req, res) => {
     void db.insert(vendorsTable).values({
       clerkUserId:    userId!,
       name:           displayName,
-      email,
+      email: accountEmail || email,
       country:        country ?? "Nigeria",
       industry:       "General",
       externalSource: "appstore",

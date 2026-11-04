@@ -426,7 +426,14 @@ router.patch("/vendors/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: `brandTheme must be one of: ${BRAND_THEME_IDS.join(", ")}` });
     return;
   }
-  const [vendor] = await db.update(vendorsTable).set(parsed.data).where(eq(vendorsTable.id, params.data.id)).returning();
+  // Status is an admin decision (suspensions, bans) and the email comes from the verified Clerk
+  // account; an owner could previously lift their own suspension or swap in another address.
+  const updates: Record<string, unknown> = { ...parsed.data };
+  if (!isAdmin) {
+    delete updates.status;
+    delete updates.email;
+  }
+  const [vendor] = await db.update(vendorsTable).set(updates).where(eq(vendorsTable.id, params.data.id)).returning();
   if (!vendor) { res.status(404).json({ error: "Vendor not found" }); return; }
   res.json(UpdateVendorResponse.parse(serializeVendor(vendor)));
 });
