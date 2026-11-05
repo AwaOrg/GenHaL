@@ -14,7 +14,8 @@
 import { Router } from "express";
 import { eq, desc } from "drizzle-orm";
 import { db, genhalLifeChecksTable, genhalFamilyAccountsTable } from "@workspace/db";
-import { requireAuth, getAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireAuth as requireSignedIn } from "../middlewares/requireAuth";
 import { logger } from "../lib/logger";
 
 const GENHAL_URL = "https://genhal.awajimaa.com";
@@ -92,7 +93,7 @@ genhalLifeChecksRouter.get("/genhal/life-check/verify/:token", async (req, res) 
 // ─── Authenticated: family head views their own check history ─────────────────
 genhalLifeChecksRouter.get(
   "/genhal/families/:familyId/life-checks",
-  requireAuth(),
+  requireSignedIn,
   async (req, res) => {
     const { userId } = getAuth(req);
     if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
@@ -127,7 +128,7 @@ genhalLifeChecksRouter.get(
 // ─── Admin: all families' check history ──────────────────────────────────────
 genhalLifeChecksRouter.get(
   "/genhal/admin/life-checks",
-  requireAuth(),
+  requireSignedIn,
   async (req, res) => {
     const { userId } = getAuth(req);
     if (!userId || !ADMIN_IDS().includes(userId)) {

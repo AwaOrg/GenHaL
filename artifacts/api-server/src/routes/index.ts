@@ -199,6 +199,11 @@ router.use("/sso", ssoRouter);
 // GenHaL public routes (no auth)
 router.use(genhalPublicRouter);
 
+// Proof-of-life links and the public vault view are opened by people who aren't signed in (beneficiaries, the
+// family member answering a life check). Their private routes check sign-in per route.
+router.use(genhalVaultPublicRouter);
+router.use(genhalLifeChecksRouter);
+
 // All internal business routes require an authenticated Clerk session
 router.use(requireAuth);
 
@@ -280,9 +285,7 @@ router.use(genhalSubscriptionsRouter);
 router.use(genhalSecretAccountsRouter);
 router.use(genhalClaimsRouter);
 router.use(genhalSuccessionRouter);
-router.use(genhalVaultPublicRouter);
 router.use(genhalWillsRouter);
-router.use(genhalLifeChecksRouter);
 router.use(genhalLanguageOrgsRouter);
 
 // AI Gateway — key-based auth (X-Gateway-Key), callable by Spring Boot + Python workers

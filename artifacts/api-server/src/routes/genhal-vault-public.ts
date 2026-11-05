@@ -6,7 +6,8 @@
  * POST /genhal/vault/:docId/encrypt             — admin: encrypt a private document in place
  */
 import { Router } from "express";
-import { getAuth, requireAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
+import { requireAuth as requireSignedIn } from "../middlewares/requireAuth";
 import { eq, and } from "drizzle-orm";
 import {
   db,
@@ -111,7 +112,7 @@ router.get("/genhal/vault/public/:unitType/:unitId", async (req, res): Promise<v
 // Authenticated document download. For encrypted docs, decrypts on the fly.
 // For non-encrypted private docs, returns a short-lived signed URL redirect.
 
-router.get("/genhal/vault/:docId/download", requireAuth(), async (req, res): Promise<void> => {
+router.get("/genhal/vault/:docId/download", requireSignedIn, async (req, res): Promise<void> => {
   const userId = getAuth(req).userId!;
   const docId  = Number(req.params.docId);
 
@@ -169,7 +170,7 @@ router.get("/genhal/vault/:docId/download", requireAuth(), async (req, res): Pro
 // Encrypt a private document in place. Only for non-public docs.
 // Downloads the raw file from R2, encrypts with AES-256-GCM, re-uploads.
 
-router.post("/genhal/vault/:docId/encrypt", requireAuth(), async (req, res): Promise<void> => {
+router.post("/genhal/vault/:docId/encrypt", requireSignedIn, async (req, res): Promise<void> => {
   const userId = getAuth(req).userId!;
   const docId  = Number(req.params.docId);
 

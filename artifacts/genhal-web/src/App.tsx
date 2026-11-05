@@ -141,7 +141,12 @@ function Router() {
 
 function App() {
   return (
-    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? ''}>
+    // Same proxy as the App Store and VendorHub: without it Clerk calls clerk.<key's domain> directly, which
+    // doesn't resolve to Clerk for this instance, so sign-in never loaded.
+    <ClerkProvider
+      publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? ''}
+      proxyUrl={import.meta.env.VITE_CLERK_PROXY_URL || undefined}
+    >
       <QueryClientProvider client={queryClient}>
         {/* Stamps --theme-accent, --theme-card-radius, etc. onto <html> */}
         <ThemeApplier />

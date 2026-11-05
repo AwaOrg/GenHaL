@@ -20,11 +20,12 @@ import {
   Landmark,
   Building2,
   Library,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemePicker } from '@/components/ui/ThemePicker';
 import { useThemeStore } from '@/store/themeStore';
-import { useUser } from '@clerk/react';
+import { useClerk, useUser } from '@clerk/react';
 
 interface NavItem {
   label: string;
@@ -221,6 +222,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const { isDark, toggle } = useDarkMode();
   const { config: themeConfig } = useThemeStore();
   const { user } = useUser();
+  const { signOut } = useClerk();
 
   useEffect(() => {
     setMobileOpen(false);
@@ -493,6 +495,16 @@ export function Layout({ children }: { children: ReactNode }) {
               </span>
             </span>
           )}
+          {/* There was no way to sign out of GenHaL. */}
+          <button
+            type="button"
+            onClick={() => void signOut({ redirectUrl: `${import.meta.env.BASE_URL}sign-in` })}
+            className="shrink-0 rounded-lg p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
