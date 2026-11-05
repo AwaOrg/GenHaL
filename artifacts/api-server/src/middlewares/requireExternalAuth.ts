@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
-import { db, vendorApiKeysTable, oauthTokensTable, vendorsTable } from "@workspace/db";
+import { db, vendorApiKeysTable, oauthTokensTable, vendorsTable, externalUserSessionsTable } from "@workspace/db";
 import { eq, and, isNull, or, gt } from "drizzle-orm";
 
 export interface ExternalUser {
@@ -145,7 +145,7 @@ async function resolveOauthToken(rawToken: string, req: Request, res: Response, 
   next();
 }
 
-function resolveJwt(token: string, req: Request, res: Response, next: NextFunction) {
+async function resolveJwt(token: string, req: Request, res: Response, next: NextFunction) {
   const secret = process.env.SESSION_SECRET;
   if (!secret) {
     res.status(500).json({ error: "Server misconfiguration: SESSION_SECRET not set" });
@@ -157,6 +157,17 @@ function resolveJwt(token: string, req: Request, res: Response, next: NextFuncti
     if (!["awajimaa", "mobile-app", "vendor-api-key"].includes(payload.source)) {
       res.status(401).json({ error: "Invalid token source" });
       return;
+    }
+    // Sign-out revokes the session row; without this check a signed-out token kept working until it
+    // expired (7 days for mobile).
+    if (payload.jti) {
+      const [session] = await db.select({ isRevoked: externalUserSessionsTable.isRevoked })
+        .from(externalUserSessionsTable)
+        .where(eq(externalUserSessionsTable.jti, payload.jti)).limit(1);
+      if (session?.isRevoked === "true") {
+        res.status(401).json({ error: "This session has been signed out" });
+        return;
+      }
     }
     req.externalUser = {
       vendorId:         payload.vendorId,

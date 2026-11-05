@@ -9,7 +9,7 @@ import {
   vendorsTable,
 } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
-import { FEATURE_ACCESS } from "../../middlewares/requireExternalAuth";
+import { FEATURE_ACCESS, requireExternalAuth } from "../../middlewares/requireExternalAuth";
 import { notifyAdminSignup } from "../../lib/signup-notify";
 
 const router = Router();
@@ -318,9 +318,10 @@ router.post("/mobile-handshake", async (req, res) => {
  * Revokes an active external session token.
  * Body: { jti } — the JWT ID from the token payload.
  */
-router.post("/revoke", async (req, res) => {
-  const { jti } = req.body as { jti?: string };
-  if (!jti) return res.status(400).json({ error: "jti is required" });
+router.post("/revoke", requireExternalAuth, async (req, res) => {
+  // Only the token's own session: anyone could previously sign out any session by its jti.
+  const jti = req.externalUser?.jti;
+  if (!jti) return res.status(400).json({ error: "This token has no session to revoke" });
 
   await db
     .update(externalUserSessionsTable)
